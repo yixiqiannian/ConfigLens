@@ -40,7 +40,7 @@ export function parse(f) {
           /\bssl\b/.test(n.v) &&
           !ng.all.some((x) => x.k === "ssl_certificate")
         )
-          f.notes.push("未见证书指令，检查继承或引用");
+          f.notes.push("第 " + n.l + " 行 · 未见证书指令，检查继承或引用");
         if (n.k === "proxy_pass" && n.v.endsWith("/"))
           f.notes.push("第 " + n.l + " 行 · 代理地址末尾含 /，请核对路径替换");
         if (n.v && !s.slice(n.from, n.to).includes("#"))
@@ -101,6 +101,8 @@ export function parse(f) {
           f,
         };
         f.resources.push(r);
+        const oldNotes = f.notes.length,
+          oldErrors = f.errors.length;
         if (work.includes(k) && !pod?.containers?.length)
           f.errors.push(name + " 缺少 containers");
         if (["Deployment", "StatefulSet", "ReplicaSet"].includes(k)) {
@@ -178,6 +180,42 @@ export function parse(f) {
           }
         }
         if (k !== "Secret") walk(node);
+        const locate = (text) => {
+          const key = text.includes("副本")
+            ? "replicas"
+            : text.includes("镜像")
+              ? "image"
+              : text.includes("selector")
+                ? "selector"
+                : text.includes("端口")
+                  ? "ports"
+                  : text.includes("明文")
+                    ? "env"
+                    : text.includes("上限")
+                      ? "resources"
+                      : "containers";
+          const container = r.fields.find(
+            (x) =>
+              x.label.includes("containers.") &&
+              x.label.endsWith(".name") &&
+              text.includes(" · " + x.value + " "),
+          );
+          const prefix = container?.label.slice(0, -4);
+          const line =
+            r.fields.find(
+              (x) =>
+                (!prefix || x.label.startsWith(prefix)) &&
+                x.label.split(".").includes(key),
+            )?.line ||
+            container?.line ||
+            r.fields.find((x) => x.label === "metadata.name")?.line ||
+            r.line;
+          return "第 " + line + " 行 · " + text;
+        };
+        for (let i = oldNotes; i < f.notes.length; i++)
+          f.notes[i] = locate(f.notes[i]);
+        for (let i = oldErrors; i < f.errors.length; i++)
+          f.errors[i] = locate(f.errors[i]);
       }
     }
     if (!f.resources.length) throw Error("未找到 Kubernetes 资源");
@@ -244,7 +282,7 @@ export function totals(rs) {
       return { r, count, sums };
     });
 }
-export function relate(files) {
+export function relate(files, linked = true) {
   const rs = files.flatMap((f) => f.resources),
     routes = [],
     issues = [],
@@ -281,14 +319,15 @@ export function relate(files) {
     }
   const svc = rs.filter((r) => r.k === "Service");
   for (const r of rs) {
-    if (r.k === "Service" && r.p.selector) {
+    if (linked && r.k === "Service" && r.p.selector) {
       const targets = rs.filter(
         (t) => t.ns === r.ns && t.pod && matches(r.p.selector, t.labels),
       );
       if (!targets.length)
         add(
           r.f,
-          r.line,
+          r.fields.find((x) => x.label.startsWith("spec.selector."))?.line ||
+            r.line,
           [r.name, "未匹配 Pod"],
           r.name + " 在导入范围内找不到匹配的 Pod 标签",
         );
@@ -303,7 +342,11 @@ export function relate(files) {
           );
           add(
             r.f,
-            r.line,
+            r.fields.find(
+              (x) =>
+                x.label ===
+                "spec.ports." + r.p.ports.indexOf(p) + ".targetPort",
+            )?.line || r.line,
             [r.ns + "/" + r.name, p.port + " → " + dest, t.k + " / " + t.name],
             ok
               ? null
@@ -327,7 +370,8 @@ export function relate(files) {
             r.f,
             r.line,
             [(rule.host || "*") + (path.path || "/"), s.name + ":" + port],
-            target?.p.ports?.some((x) => x.port === port || x.name === port)
+            !linked ||
+              target?.p.ports?.some((x) => x.port === port || x.name === port)
               ? null
               : r.name + " 未匹配到服务和端口 " + s.name + ":" + port,
           );
@@ -339,7 +383,7 @@ export function relate(files) {
           ["configMapKeyRef", "ConfigMap"],
         ]) {
           const ref = e.valueFrom?.[key];
-          if (ref)
+          if (linked && ref)
             add(
               r.f,
               r.line,
@@ -364,7 +408,7 @@ export function relate(files) {
         const hits = files.filter((g) =>
           new RegExp("(^|/)" + pattern + "$").test(g.path),
         );
-        if (!hits.length)
+        if (linked && !hits.length)
           issues.push({ f, line: n.l, msg: "未导入引用 " + n.v });
         hits.forEach((g) => add(f, n.l, ["include", g.path]));
       }

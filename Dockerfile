@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY build.mjs ./
 COPY src ./src
+COPY docs/images/moon.webp ./docs/images/moon.webp
 RUN npm run build
 
 FROM node:22-alpine3.22 AS base

@@ -4,7 +4,7 @@ services:
     build:
       context: .
       target: web
-    image: configlens:2.1.1
+    image: configlens:2.2.0
     restart: unless-stopped
     ports:
       - "${BIND_IP:-0.0.0.0}:${PORT:-8088}:8080"
@@ -46,7 +46,7 @@ services:
     build:
       context: .
       target: checker
-    image: configlens-checker:2.1.1
+    image: configlens-checker:2.2.0
     restart: unless-stopped
     network_mode: none
     read_only: true

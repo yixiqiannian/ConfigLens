@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parse, patch, totals, quantity, relate } from "../src/model.js";
 import { nginx, simulate } from "../src/nginx.js";
 import { demos } from "../src/demo.js";
-import { generate } from "../src/templates.js";
+import { templates, generate, defaults } from "../src/templates.js";
 const ng = (text) => parse({ path: "nginx.conf", text, type: "nginx" });
 const kube = (text) => parse({ path: "shop.yaml", text, type: "k8s" });
 test("bad port, missing semicolon and incomplete block", () => {
@@ -75,24 +75,8 @@ test("CPU, memory and missing resources", () => {
   assert.ok(kube(demos[1].replace("100m", "5")).errors.length);
 });
 test("templates parse", () => {
-  for (const t of [
-    "Deployment + Service",
-    "ConfigMap",
-    "Ingress",
-    "Nginx 反向代理",
-    "Nginx 静态站点",
-    "Nginx WebSocket",
-  ])
-    for (const [path, text] of generate(
-      t,
-      "web",
-      "default",
-      8080,
-      "example.com/web:v1",
-      1,
-      "100m",
-      "128Mi",
-    ))
+  for (const t of Object.keys(templates))
+    for (const [path, text] of generate(t, defaults(t)))
       assert.deepEqual((path.endsWith("yaml") ? kube : ng)(text).errors, []);
 });
 test("include links", () => {
@@ -110,4 +94,53 @@ test("invalid YAML and Secret", () => {
       .fields.length,
     0,
   );
+});
+import { zipSync, strToU8 } from "fflate";
+import { unpack } from "../src/archive.js";
+test("template fields match generated resources", () => {
+  const site = "Nginx 静态站点";
+  assert.deepEqual(Object.keys(defaults(site)), [
+    "domain",
+    "listen",
+    "root",
+    "index",
+    "fallback",
+  ]);
+  assert.match(
+    generate(site, { ...defaults(site), root: "/opt/shop" })[0][1],
+    /root \/opt\/shop;/,
+  );
+  assert.equal(generate("Deployment", defaults("Deployment")).length, 1);
+  assert.equal(generate("Service", defaults("Service")).length, 1);
+  assert.match(
+    generate("Ingress", {
+      ...defaults("Ingress"),
+      backend: "backend-test",
+    })[0][1],
+    /name: backend-test/,
+  );
+  assert.throws(() => generate(site, { ...defaults(site), listen: 70000 }));
+});
+test("ZIP keeps directories and excludes unsupported entries", () => {
+  const data = zipSync({
+    "目录/shop.conf": strToU8(demos[0]),
+    "readme.md": strToU8("skip"),
+    "shop/svc.yaml": strToU8(demos[1]),
+  });
+  assert.deepEqual(
+    unpack(data).map((x) => x[0]),
+    ["目录/shop.conf", "shop/svc.yaml"],
+  );
+  assert.throws(() => unpack(data, 10));
+  assert.throws(() => unpack(data, 8000000, 1));
+  assert.throws(() => unpack(zipSync({ "../bad.conf": strToU8("bad") })));
+  assert.throws(() => unpack(zipSync({ "big.yaml": new Uint8Array(1000001) })));
+});
+test("single mode ignores missing dependencies and keeps local diagnostics", () => {
+  const [dep, svc] = demos[1].split("---\n");
+  const f = kube(svc);
+  assert.equal(relate([f], false).issues.length, 0);
+  assert.equal(relate([f], true).issues.length, 1);
+  assert.equal(relate([ng("include conf.d/*.conf;")], false).issues.length, 0);
+  assert.match(kube(dep).notes[0], /^第 \d+ 行/);
 });

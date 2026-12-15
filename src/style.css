@@ -464,3 +464,141 @@ body.drag main {
     max-height: 85vh;
   }
 }
+.projectHeading,
+.scope,
+#moon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.projectHeading strong {
+  margin: 0;
+}
+#project {
+  font-weight: 600;
+  max-width: 100%;
+}
+.scope {
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg);
+}
+.scope button {
+  flex: 1;
+  padding: 6px;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+}
+.scope button.on {
+  background: var(--paper);
+  color: var(--blue);
+  box-shadow: 0 1px 5px #12335415;
+  font-weight: 650;
+}
+#scopeHelp {
+  line-height: 1.4;
+}
+#moon {
+  margin-top: 4px;
+  text-align: left;
+  background: var(--bg);
+  padding: 9px;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 650;
+}
+#moon img {
+  width: 58px;
+  border-radius: 5px;
+}
+#moon small {
+  display: block;
+  font-weight: 400;
+}
+.follow,
+.welcome {
+  text-align: center;
+  padding: 22px;
+}
+.follow img {
+  max-width: 100%;
+  height: auto;
+}
+#health {
+  border: 0;
+  cursor: pointer;
+}
+#health:hover {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.auditItem {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 0;
+}
+.auditItem:hover {
+  outline: 2px solid var(--blue);
+}
+#params textarea {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (min-width: 821px) {
+  aside {
+    overflow: auto;
+  }
+  #files {
+    min-height: 105px;
+  }
+  #search {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 1050px) {
+  #moon img {
+    width: 36px;
+  }
+  #moon {
+    gap: 4px;
+  }
+  .scope button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 820px) {
+  #project {
+    min-width: 130px;
+  }
+  #scopeHelp {
+    display: none;
+  }
+  .scope {
+    flex: none;
+  }
+  #moon {
+    order: -1;
+  }
+  aside {
+    flex-wrap: wrap;
+  }
+  #files {
+    width: 100%;
+    order: 2;
+    overflow-x: auto;
+  }
+  #files button {
+    flex: none;
+  }
+}

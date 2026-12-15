@@ -15,7 +15,8 @@ import "codemirror/addon/fold/indent-fold";
 import "./style.css";
 import { zipSync, strToU8 } from "fflate";
 import { diffLines } from "diff";
-import { generate } from "./templates.js";
+import { unpack, supported } from "./archive.js";
+import { templates, generate } from "./templates.js";
 import { demos } from "./demo.js";
 import { simulate, val } from "./nginx.js";
 import { parse, patch, kindOf, relate, totals } from "./model.js";
@@ -55,6 +56,67 @@ let files = [],
   timer,
   url = "http://shop.example.com/api/orders?id=10",
   busy = false;
+const projects = [{ name: "默认项目", linked: false }];
+let project = projects[0];
+const scope = () => (project.linked ? files : [active]);
+const analysis = () =>
+  relate(
+    scope().filter((x) => !x.errors.length),
+    project.linked,
+  );
+function refreshProjects() {
+  $("project").innerHTML = projects
+    .map(
+      (p, i) =>
+        `<option value="${i}" ${p === project ? "selected" : ""}>${esc(p.name)}</option>`,
+    )
+    .join("");
+}
+function switchProject(p) {
+  if (busy) {
+    refreshProjects();
+    return;
+  }
+  if (active) active.doc = cm.getDoc();
+  project.files = files;
+  project.active = active;
+  project = p;
+  active = null;
+  files = p.files || [create("untitled.conf", "")];
+  $("search").value = "";
+  refreshProjects();
+  choose(p.active || files[0]);
+}
+$("project").onchange = () => switchProject(projects[+$("project").value]);
+$("newProject").onclick = () => {
+  modal(
+    "新建项目",
+    '<form id="projectForm"><label>项目名称<input required maxlength="48" id="projectName" placeholder="例如 shop-pre"></label><p>项目保存在本次浏览器会话中。关闭前请导出 ZIP。新项目默认只分析当前文件。</p><button class="primary">创建项目</button></form>',
+  );
+  $("projectName").focus();
+  $("projectForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("projectName").value.trim();
+    if (!name || projects.some((p) => p.name === name))
+      return notice("请填写不重复的项目名称");
+    const p = { name, linked: false };
+    projects.push(p);
+    $("modal").close();
+    switchProject(p);
+  };
+};
+for (const id of ["single", "linked"])
+  $(id).onclick = () => {
+    project.linked = id === "linked";
+    draw();
+    $("view").scrollTop = 0;
+  };
+$("moon").onclick = () =>
+  modal(
+    "微信公众号 · Moon杂选",
+    `<div class="follow"><img width="258" height="258" src="${$("qr").src}" alt="Moon杂选"><h3>Moon杂选</h3><p>微信扫一扫，关注运维实践与工具分享</p></div>`,
+  );
+refreshProjects();
 const dirty = (f) => f.text !== f.base;
 function notice(msg) {
   if ($("modal").open) {
@@ -91,7 +153,7 @@ function list() {
   $("files").innerHTML = files
     .map((f, i) =>
       f.path.toLowerCase().includes(q)
-        ? `<button class="${f === active ? "on" : ""}" data-file="${i}">${dirty(f) ? "● " : ""}${esc(f.path)}<small>${f.type === "nginx" ? "Nginx" : "Kubernetes"} · ${f.errors.length ? "有错误" : f.sample ? "示例" : f.handle ? "已关联" : "副本"}</small></button>`
+        ? `<button class="${f === active ? "on" : ""}" data-file="${i}">${dirty(f) ? "● " : ""}${esc(f.path)}<small>${f.type === "nginx" ? "Nginx" : "Kubernetes"} · ${f.errors.length ? "有错误" : f.sample ? "示例" : f.handle ? "原文件" : "副本"}</small></button>`
         : "",
     )
     .join("");
@@ -114,7 +176,11 @@ function choose(f, line) {
 }
 function jump(line) {
   cm.focus();
-  cm.setCursor(line - 1, 0);
+  line = Math.min(Math.max(1, line), cm.lineCount());
+  cm.setSelection(
+    { line: line - 1, ch: 0 },
+    { line: line - 1, ch: cm.getLine(line - 1).length },
+  );
   cm.scrollIntoView({ line: line - 1, ch: 0 }, 90);
 }
 function edit(text) {
@@ -143,6 +209,7 @@ function reset(sample) {
     (files.some(dirty) && !confirm("工作区有未保存的修改，确认清空？"))
   )
     return;
+  project.linked = sample;
   files = sample
     ? [
         create("shop.conf", demos[0], null, true),
@@ -334,12 +401,18 @@ function compareNow() {
 }
 function draw() {
   list();
+  $("single").className = project.linked ? "" : "on";
+  $("linked").className = project.linked ? "on" : "";
+  $("scopeHelp").textContent = project.linked
+    ? "分析本项目内的配置关系"
+    : "只分析当前文件，不跨文件检查";
+  const range = scope();
   const f = active,
-    { rs, routes, issues } = relate(files.filter((x) => !x.errors.length));
-  const errors = files.flatMap((x) =>
+    { rs, routes, issues } = analysis();
+  const errors = range.flatMap((x) =>
     x.errors.map((t) => ({ f: x, msg: t, error: true })),
   );
-  const notes = files
+  const notes = range
     .flatMap((x) => x.notes.map((t) => ({ f: x, msg: t })))
     .concat(issues);
   $("tools").innerHTML = tools
@@ -363,12 +436,17 @@ function draw() {
   $("health").className =
     "tag " + (errors.length ? "bad" : notes.length ? "warn" : "ok");
   $("health").textContent = errors.length
-    ? "工作区 " + errors.length + " 项错误"
+    ? errors.length + " 项错误"
     : notes.length
       ? notes.length + " 项提醒"
       : "基础检查通过";
   let html;
-  if (!tab)
+  if (!tab && !f.text && !dirty(f)) {
+    html =
+      '<div class="welcome"><h3>添加第一份配置</h3><p>将单个文件、ZIP 或目录拖入页面。配置在浏览器中读取，无需上传到服务器。</p><button class="primary" id="importFirst">上传文件 / ZIP</button></div>';
+    $("health").textContent = "等待导入";
+    $("health").className = "tag";
+  } else if (!tab)
     html =
       forms(f) +
       '<p class="muted">仅静态检查，上线前请使用实际版本和环境验证。</p>';
@@ -382,20 +460,17 @@ function draw() {
   if (tab === 3)
     html =
       stats([
-        [files.length, "文件"],
+        [range.length, "文件"],
         [errors.length, "错误"],
         [notes.length, "待核对"],
       ]) +
       errors
         .concat(notes)
-        .map(
-          (x) =>
-            link(
-              x.f,
-              x.line || +(x.msg.match(/第 (\d+)/)?.[1] || 1),
-              x.f.path,
-            ) + msg(x.msg, x.error ? "bad" : "warn"),
-        )
+        .map((x) => {
+          const line =
+            x.line || Number(x.msg.match(/(?:第\s*|at line )(\d+)/)?.[1] || 1);
+          return `<button class="auditItem ${x.error ? "bad" : "warn"}" data-file="${files.indexOf(x.f)}" data-line="${line}"><strong>${esc(x.f.path)} · L${line}　↗</strong><span>${esc(x.msg)}</span></button>`;
+        })
         .join("") +
       "<p>范围限已导入文件。检查不覆盖完整语法、证书、实时端点或准入策略。</p>";
   if (tab === 4) html = capacity(rs);
@@ -412,6 +487,7 @@ function draw() {
         )
         .join("");
   $("view").innerHTML = html;
+  if ($("importFirst")) $("importFirst").onclick = () => $("open").click();
   if (tab === 4)
     $("calc").onclick = () => {
       const rows = totals(rs);
@@ -435,7 +511,7 @@ function draw() {
       url = $("url").value;
       try {
         const x = simulate(
-          files.filter((f) => !f.errors.length),
+          scope().filter((f) => !f.errors.length),
           url,
         );
         $("trace").innerHTML = flow(x.f, x.line, x.steps);
@@ -501,7 +577,10 @@ document.addEventListener("click", (e) => {
 });
 function append(batch) {
   if (!batch.length || busy) return;
-  if (files.every((f) => (f.sample || !f.text) && !dirty(f))) files = [];
+  if (files.every((f) => (f.sample || !f.text) && !dirty(f))) {
+    if (files.some((f) => f.sample)) project.linked = false;
+    files = [];
+  }
   for (const f of batch) {
     let n = 1,
       orig = f.path;
@@ -512,7 +591,7 @@ function append(batch) {
   $("search").value = "";
   choose(batch[0]);
 }
-const supported = (p) => /\.(conf|ya?ml|json|inc)$|(^|\/)nginx$/i.test(p);
+
 async function read(file) {
   if (file.size > 1000000) throw Error("超过 1 MB");
   const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
@@ -521,11 +600,28 @@ async function read(file) {
   if (raw.includes("\0")) throw Error("不是文本");
   return raw;
 }
-async function collect(list) {
+async function collect(list, owner = project) {
   const batch = [],
     errors = [];
   let size = 0;
   for (const [path, file, h] of list) {
+    if (/\.zip$/i.test(path)) {
+      try {
+        if (file.size > 10000000) throw Error("压缩包超过 10 MB");
+        const configs = unpack(
+          new Uint8Array(await file.arrayBuffer()),
+          8000000 - size,
+          150 - batch.length,
+        );
+        for (const [p, text, n] of configs) {
+          batch.push(create(p, text));
+          size += n;
+        }
+      } catch (e) {
+        errors.push(path + " · ZIP 读取失败 " + e.message);
+      }
+      continue;
+    }
     if (batch.length >= 150 || size + file.size > 8000000) {
       errors.push("达到 150 个文件或 8 MB 限制");
       break;
@@ -537,9 +633,18 @@ async function collect(list) {
       errors.push(path + " " + e.message);
     }
   }
+  if (owner !== project || busy)
+    return notice("工作区已切换或正忙，请重新导入");
   append(batch);
   if (errors.length) notice("已跳过 " + errors.join("，").slice(0, 160));
   else if (!batch.length) notice("没有找到配置文件");
+  else
+    notice(
+      "已导入 " +
+        batch.length +
+        " 份配置 · " +
+        (project.linked ? "项目关联" : "单文件模式"),
+    );
 }
 async function walk(h, list, prefix = "") {
   if (list.length >= 151) return;
@@ -556,9 +661,10 @@ async function walk(h, list, prefix = "") {
       await walk(item, list, prefix + h.name + "/");
 }
 async function openHandles(handles) {
+  const owner = project;
   const list = [];
   for (const h of handles) await walk(h, list);
-  await collect(list);
+  await collect(list, owner);
 }
 for (const [btn, id] of [
   ["open", "picker"],
@@ -625,7 +731,7 @@ $("download").onclick = () =>
 $("zip").onclick = () => {
   const entries = Object.create(null);
   for (const f of files) entries[f.path] = strToU8(output(f));
-  download(zipSync(entries), "configlens-workspace.zip");
+  download(zipSync(entries), project.name + ".zip");
 };
 function review() {
   const f = active;
@@ -682,40 +788,37 @@ $("save").onclick = review;
 $("template").onclick = () => {
   modal(
     "新建配置",
-    `<form id="create"><label>模板<select name="t">${["Deployment + Service", "Ingress", "ConfigMap", "Nginx 反向代理", "Nginx 静态站点", "Nginx WebSocket"].map((t) => "<option>" + t + "</option>").join("")}</select></label>${[
-      ["名称或域名", "n", "shop-api"],
-      ["命名空间", "ns", "default"],
-      ["端口", "port", "8080"],
-      ["镜像", "image", "example.com/shop:v1"],
-      ["副本数", "replicas", "2"],
-      ["CPU 上限", "cpu", "500m"],
-      ["内存上限", "mem", "512Mi"],
-    ]
-      .map(
-        ([label, k, v]) =>
-          `<label>${label}<input required name="${k}" value="${v}"></label>`,
-      )
+    `<form id="create"><label>模板<select id="type" name="t">${Object.keys(
+      templates,
+    )
+      .map((t) => `<option>${esc(t)}</option>`)
       .join(
         "",
-      )}<p class="muted">仅使用模板需要的字段。代理地址、镜像、入口域名等示例值请按环境修改。</p><button class="primary">生成到工作区</button></form>`,
+      )}</select></label><div id="params"></div><button class="primary">生成到当前项目</button></form>`,
   );
+  function render() {
+    $("params").innerHTML = templates[$("type").value]
+      .map(([key, label, v, type]) => {
+        const input = Array.isArray(type)
+          ? `<select name="${key}">${type.map((x) => `<option>${esc(x)}</option>`).join("")}</select>`
+          : type === "textarea"
+            ? `<textarea name="${key}" rows="4" required>${esc(v)}</textarea>`
+            : `<input name="${key}" required value="${esc(v)}" ${type ? `type="number" step="1" min="${type === "count" ? 0 : 1}" max="${type === "port" ? 65535 : 2147483647}"` : ""}>`;
+        return `<label>${label}${input}</label>`;
+      })
+      .join("");
+  }
+  $("type").onchange = render;
+  render();
   $("create").onsubmit = (e) => {
     e.preventDefault();
     try {
-      const { t, n, ns, port, image, replicas, cpu, mem } = Object.fromEntries(
-        new FormData(e.target),
-      );
-      if (
-        !Number.isInteger(+port) ||
-        +port < 1 ||
-        +port > 65535 ||
-        !Number.isInteger(+replicas) ||
-        +replicas < 0
-      )
-        throw Error("检查端口和副本数");
-      const batch = generate(t, n, ns, +port, image, +replicas, cpu, mem).map(
-        ([path, s]) => ({ ...create(path, s), base: "", raw: "" }),
-      );
+      const v = Object.fromEntries(new FormData(e.target));
+      const batch = generate(v.t, v).map(([path, s]) => ({
+        ...create(path, s),
+        base: "",
+        raw: "",
+      }));
       $("modal").close();
       append(batch);
     } catch (err) {
@@ -724,7 +827,9 @@ $("template").onclick = () => {
   };
 };
 window.onbeforeunload = (e) => {
-  if (files.some(dirty)) {
+  if (
+    projects.some((p) => (p === project ? files : p.files || []).some(dirty))
+  ) {
     e.preventDefault();
     e.returnValue = "";
   }
@@ -803,7 +908,7 @@ if (document.querySelector('meta[name="configlens-api"]')) {
           const summary = [
             ...active.errors,
             ...active.notes,
-            ...relate(files.filter((f) => !f.errors.length))
+            ...analysis()
               .issues.filter((i) => i.f === active)
               .map((i) => i.msg),
           ].join("\n");

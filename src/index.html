@@ -1,13 +1,102 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'"><title>ConfigLens · 运维配置工作台</title><style>/*CSS*/</style></head>
-<body>
-<header><b><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="#255fe6"/><path d="m13 9-7 7 7 7m6-14 7 7-7 7" stroke="white" stroke-width="2.7"/></svg>ConfigLens</b><small>v2.1.1</small><div class="fill"></div><button id="theme">◐　主题</button><button id="template">＋ 新建配置</button><button id="folder">打开目录</button><button id="open">打开文件</button><button class="primary" id="save">保存当前文件</button></header>
-<main>
-<aside><strong>工作区</strong><input placeholder="搜索文件名" id="search"><div id="files"></div><button id="zip">↓　导出全部 ZIP</button><button id="clear">清空工作区</button><button id="sample">载入示例</button><div class="muted">支持拖入目录或多个文件<br>默认在浏览器本地处理</div></aside>
-<section id="work"><nav id="tools"></nav><div id="studio">
-<article id="editor"><div class="bar"><strong class="fill" id="name"></strong><button id="undo">撤销</button><button id="download">下载</button></div><textarea id="src"></textarea><div id="foot" class="bar"></div></article>
-<article id="inspect"><div class="bar"><strong class="fill" id="title"></strong><span id="health"></span></div><div id="view"></div></article>
-</div></section>
-</main>
-<dialog id="modal"><div class="bar"><strong id="heading" class="fill"></strong><button id="close">关闭</button></div><div id="content"></div></dialog><div id="toast" hidden></div>
-<input type="file" hidden multiple id="picker"><input type="file" hidden webkitdirectory multiple id="dir">
-<script>/*JS*/</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'"
+    />
+    <title>ConfigLens · 运维配置工作台</title>
+    <style>
+      /*CSS*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <b
+        ><svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="9" fill="#255fe6" />
+          <path
+            d="m13 9-7 7 7 7m6-14 7 7-7 7"
+            stroke="white"
+            stroke-width="2.7"
+          /></svg
+        >ConfigLens</b
+      ><small>v2.2.0</small>
+      <div class="fill"></div>
+      <button id="theme">◐　主题</button
+      ><button id="template">＋ 新建配置</button
+      ><button id="folder">打开目录</button
+      ><button id="open">上传文件 / ZIP</button
+      ><button class="primary" id="save">保存当前文件</button>
+    </header>
+    <main>
+      <aside>
+        <div class="projectHeading">
+          <strong>项目</strong
+          ><button class="link" id="newProject">＋ 新建项目</button>
+        </div>
+        <select id="project" aria-label="切换项目"></select>
+        <div class="scope">
+          <button id="single">单文件</button
+          ><button id="linked">项目关联</button>
+        </div>
+        <small id="scopeHelp"></small
+        ><input placeholder="搜索文件名" id="search" />
+        <div id="files"></div>
+        <button id="zip">↓　导出项目 ZIP</button
+        ><button id="clear">清空当前项目</button
+        ><button id="sample">载入示例</button
+        ><button id="moon">
+          <img id="qr" src="MOON_QR_DATA" alt="Moon杂选公众号二维码" /><span
+            >Moon杂选<small>微信扫码关注 ↗</small></span
+          >
+        </button>
+      </aside>
+      <section id="work">
+        <nav id="tools"></nav>
+        <div id="studio">
+          <article id="editor">
+            <div class="bar">
+              <strong class="fill" id="name"></strong
+              ><button id="undo">撤销</button
+              ><button id="download">下载</button>
+            </div>
+            <textarea id="src"></textarea>
+            <div id="foot" class="bar"></div>
+          </article>
+          <article id="inspect">
+            <div class="bar">
+              <strong class="fill" id="title"></strong
+              ><button
+                id="health"
+                data-tab="3"
+                title="查看审计并定位源码"
+              ></button>
+            </div>
+            <div id="view"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal">
+      <div class="bar">
+        <strong id="heading" class="fill"></strong
+        ><button id="close">关闭</button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" hidden></div>
+    <input type="file" hidden multiple id="picker" /><input
+      type="file"
+      hidden
+      webkitdirectory
+      multiple
+      id="dir"
+    />
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

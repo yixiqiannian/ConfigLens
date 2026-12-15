@@ -16,6 +16,11 @@ mkdirSync("dist", { recursive: true });
 writeFileSync(
   "dist/index.html",
   readFileSync("src/index.html", "utf8")
+    .replaceAll(
+      "MOON_QR_DATA",
+      "data:image/webp;base64," +
+        readFileSync("docs/images/moon.webp").toString("base64"),
+    )
     .replace("/*CSS*/", () => get(".css"))
     .replace(
       "/*JS*/",
