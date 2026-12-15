@@ -3,3 +3,5 @@
 !build.mjs
 !src/
 !src/**
+!server.mjs
+!checker.mjs

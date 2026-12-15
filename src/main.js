@@ -730,9 +730,9 @@ window.onbeforeunload = (e) => {
   }
 };
 reset(true);
-const key =
+let key =
   location.origin === "http://127.0.0.1:8787" ? location.hash.slice(1) : "";
-if (key) {
+if (document.querySelector('meta[name="configlens-api"]')) {
   const request = async (op, text = "") => {
     const r = await fetch("/api", {
       method: "POST",
@@ -742,7 +742,10 @@ if (key) {
       },
       body: JSON.stringify({ op, text }),
     });
-    if (r.status === 403) throw Error("本机授权已失效，请重新打开终端地址");
+    if (r.status === 403) {
+      key = "";
+      throw Error("令牌无效或访问来源不匹配，请重新连接");
+    }
     const data = await r.json();
     if (data.error) throw Error(data.error);
     return data.result;
@@ -760,9 +763,23 @@ if (key) {
   $("template").before(btn);
   btn.onclick = async () => {
     try {
+      if (!key) {
+        modal(
+          "连接服务器扩展",
+          '<p>输入管理员提供的扩展令牌，仅在当前页面内存中使用。HTTP 明文连接请仅在可信网络使用。</p><form id="auth"><input id="token" type="password" placeholder="扩展令牌" autocomplete="off" required><button class="primary">连接</button></form>',
+        );
+        $("auth").onsubmit = (e) => {
+          e.preventDefault();
+          key = $("token").value.trim();
+          $("token").value = "";
+          $("modal").close();
+          btn.click();
+        };
+        return;
+      }
       const opts = await request("options");
       modal(
-        "本机扩展",
+        "服务器扩展",
         `<p>仅显示已授权的服务。Helm 与 GitLab 从后端预设位置读取，不会使用编辑区的修改。</p><div class="row" id="actions">${opts.map((k) => `<button data-op="${k}">${labels[k]}</button>`).join("") || "尚未配置 LENS_ENABLE"}</div><pre id="log"></pre>`,
       );
       $("actions").onclick = async (e) => {
@@ -776,7 +793,7 @@ if (key) {
             !confirm(
               op === "kube"
                 ? "将当前文件全文发给后端预设的集群进行服务端试运行，可能含敏感数据。继续？"
-                : "将当前完整主配置发送给本机隔离容器检查，不包含其他文件。继续？",
+                : "将当前完整主配置发送给后端隔离容器检查，不包含其他文件。继续？",
             )
           )
             return;

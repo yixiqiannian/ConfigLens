@@ -1,13 +1,42 @@
-// Optional loopback companion. No endpoints accept commands, paths or remote URLs.
-import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+// Single-origin web and API server. No endpoints accept commands, paths or remote URLs.
+import { createServer, request } from "node:http";
+import { readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
-const env = process.env,
-  host = "127.0.0.1:8787",
-  origin = "http://" + host;
-const token = randomBytes(32).toString("hex"),
-  page = readFileSync(new URL("./dist/index.html", import.meta.url));
+const env = process.env;
+const deployed = env.LENS_SERVER === "1";
+const token = env.LENS_TOKEN || randomBytes(32).toString("hex");
+if (!/^[A-Za-z0-9_-]{32,128}$/.test(token))
+  throw Error("LENS_TOKEN 须为 32 至 128 位字母、数字、下划线或短横线");
+if (deployed)
+  writeFileSync("/tmp/configlens-token", token + "\n", { mode: 0o600 });
+const page = readFileSync(
+  new URL("./dist/index.html", import.meta.url),
+  "utf8",
+).replace("<head>", '<head><meta name="configlens-api" content="enabled">');
+function checker(text) {
+  return new Promise((resolve, reject) => {
+    const q = request(
+      {
+        socketPath: "/ipc/check.sock",
+        path: "/check",
+        method: "POST",
+        signal: AbortSignal.timeout(12000),
+      },
+      (r) => {
+        let out = "";
+        r.setEncoding("utf8");
+        r.on("data", (s) => (out += s));
+        r.on("error", reject);
+        r.on("end", () =>
+          r.statusCode === 200 ? resolve(out) : reject(Error(out)),
+        );
+      },
+    );
+    q.on("error", reject);
+    q.end(text);
+  });
+}
 const enabled = Object.keys({
   nginx: 1,
   helm: 1,
@@ -62,6 +91,7 @@ async function remote(address, key, body) {
 async function action(op, text) {
   if (op === "options") return enabled;
   if (!enabled.includes(op)) throw Error("功能未启用");
+  if (op === "nginx" && deployed) return checker(text);
   if (op === "nginx")
     return run(
       "docker",
@@ -153,9 +183,14 @@ createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.headers.host !== host) {
+  const host = req.headers.host;
+  if (!host || (!deployed && host !== "127.0.0.1:8787")) {
     res.writeHead(403);
     return res.end();
+  }
+  if (req.method === "GET" && req.url === "/healthz") {
+    res.setHeader("Content-Type", "application/json");
+    return res.end(JSON.stringify({ status: "ok", version: "2.1.0" }));
   }
   if (req.method === "GET" && req.url === "/") {
     res.setHeader("Content-Type", "text/html;charset=utf-8");
@@ -164,7 +199,7 @@ createServer(async (req, res) => {
   if (
     req.method !== "POST" ||
     req.url !== "/api" ||
-    req.headers.origin !== origin ||
+    !["http://" + host, "https://" + host].includes(req.headers.origin) ||
     req.headers.authorization !== "Bearer " + token
   ) {
     res.writeHead(403);
@@ -185,4 +220,10 @@ createServer(async (req, res) => {
     res.statusCode = 400;
     res.end(JSON.stringify({ error: e.message.slice(0, 4096) }));
   }
-}).listen(8787, "127.0.0.1", () => console.log(origin + "/#" + token));
+}).listen(deployed ? 8080 : 8787, deployed ? "0.0.0.0" : "127.0.0.1", () =>
+  console.log(
+    deployed
+      ? "ConfigLens listening on :8080"
+      : "http://127.0.0.1:8787/#" + token,
+  ),
+);

@@ -4,19 +4,21 @@
 
 [部署与回滚](docs/DEPLOY.md) · [使用手册](docs/USAGE.md) · [更新日志](CHANGELOG.md) · [维护约定](CONTRIBUTING.md)
 
-## 快速启动
+## Docker Compose 一键部署
 
-安装 Node.js 22 和 npm 后运行以下命令。
+在装有 Docker 和 Compose v2 的服务器上执行以下命令。
 
 ```bash
 git clone https://github.com/yixiqiannian/ConfigLens.git
 cd ConfigLens
-npm ci
-npm test
-npm run build
+docker compose up -d --build
 ```
 
-用 Chrome 或 Edge 打开 `dist/index.html`。构建产物包含全部前端依赖，可离线使用。也可以执行 `docker compose up -d --build`，浏览器访问 http://127.0.0.1:8088 。
+浏览器打开 **http://服务器IP:8088/**，例如 http://192.168.1.20:8088/ 。网页与 API 共用端口，独立的 Nginx 检查容器不开放端口。默认绑定所有 IPv4 网卡，请限制为可信内网访问。
+
+编辑、可视化和下载可直接使用。使用「扩展工具」前，在服务器执行 `docker compose exec -T configlens cat /tmp/configlens-token` 获取令牌。默认启用 Nginx 校验，其他扩展按需配置。通过 HTTP 访问远程 IP 时浏览器通常限制直接覆盖本地原文件，可下载副本或使用 HTTPS。详细步骤见 [部署文档](docs/DEPLOY.md)。
+
+如需离线使用，安装 Node.js 22 后运行 `npm ci && npm run build`，打开 `dist/index.html`。
 
 ## 一分钟体验
 
@@ -33,9 +35,9 @@ npm run build
 | Nginx | 指令与配置块、include 文件关联、站点及上游关系、静态代理模拟 |
 | Kubernetes | 多文档 YAML、List、常见资源字段、标签和端口校对、期望资源汇总 |
 | 变更管理 | 保存前 Diff、外部修改检测、可下载备份、会话内恢复、三份文件字段对比 |
-| 可选本机服务 | 隔离 nginx -t、Helm 渲染、集群试运行、GitLab 文件导入、Prometheus 查询、模型解读 |
+| 服务器扩展 | 隔离 nginx -t、Helm 渲染、集群试运行、GitLab 文件导入、Prometheus 查询、模型解读 |
 
-默认页面不上传文件。可选扩展需要在本机单独启用。审计结果仅供复核，不能证明线上连通性。工具没有发布、重载 Nginx 或实际更新集群的功能。
+默认页面不上传文件。调用扩展时相关内容会按功能发送至后端或配置的上游。审计结果仅供复核，不能证明线上连通性。工具没有发布、重载 Nginx 或实际更新集群的功能。
 
 ## 项目结构
 
@@ -43,5 +45,11 @@ npm run build
 - `src/nginx.js` 解析 Nginx 指令并推导 URI。
 - `src/model.js` 负责资源模型、字段修改和跨文件分析。
 - `src/templates.js` 提供新建配置模板。
-- `build.mjs` 打包前端，`server.mjs` 提供可选本机接口。
+- `build.mjs` 打包前端，`server.mjs` 提供网页和扩展接口。
 - `tests/` 包含可重复运行的测试。
+
+## 关注微信公众号「Moon杂选」
+
+欢迎扫码关注 **Moon杂选**，交流运维实践和工具使用心得。
+
+![Moon杂选微信公众号二维码](docs/images/moon.webp)

@@ -1,14 +1,70 @@
 services:
   configlens:
-    build: .
-    image: configlens:2.0.0
+    build:
+      context: .
+      target: web
+    image: configlens:2.1.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8088:8080"
+      - "${BIND_IP:-0.0.0.0}:${PORT:-8088}:8080"
+    depends_on:
+      checker:
+        condition: service_healthy
+    environment:
+      LENS_SERVER: "1"
+      LENS_ENABLE: "${LENS_ENABLE:-nginx}"
+      LENS_TOKEN: "${LENS_TOKEN:-}"
+      KUBECONFIG: /settings/kubeconfig
+      CHART_DIR: /settings/chart
+      VALUES_FILE: "${VALUES_FILE:-}"
+      KUBE_CONTEXT: "${KUBE_CONTEXT:-}"
+      KUBE_NAMESPACE: "${KUBE_NAMESPACE:-}"
+      GITLAB_RAW_URL: "${GITLAB_RAW_URL:-}"
+      GITLAB_TOKEN: "${GITLAB_TOKEN:-}"
+      PROM_URL: "${PROM_URL:-}"
+      PROM_TOKEN: "${PROM_TOKEN:-}"
+      PROM_QUERY: "${PROM_QUERY:-}"
+      AI_URL: "${AI_URL:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_KEY: "${AI_KEY:-}"
+    volumes:
+      - ipc:/ipc:ro
+      - ./settings:/settings:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
     read_only: true
     tmpfs:
-      - /tmp
-      - /var/cache/nginx
-      - /var/run
-    security_opt:
-      - no-new-privileges:true
+      - /tmp:mode=1777,size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  checker:
+    build:
+      context: .
+      target: checker
+    image: configlens-checker:2.1.0
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    volumes:
+      - ipc:/ipc
+    tmpfs:
+      - /tmp:mode=1777,size=16m
+      - /run:uid=1000,gid=1000,size=1m
+      - /run/nginx:uid=1000,gid=1000,size=1m
+      - /var/lib/nginx/tmp:uid=1000,gid=1000,size=8m
+      - /var/log/nginx:uid=1000,gid=1000,size=4m
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /ipc/check.sock"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    mem_limit: 192m
+    pids_limit: 32
+    cpus: 0.5
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  ipc:
