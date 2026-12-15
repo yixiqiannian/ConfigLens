@@ -34,9 +34,19 @@ jobs:
   deployment:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        tools: ["1", "0"]
+    env:
+      INSTALL_K8S_TOOLS: ${{ matrix.tools }}
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - if: matrix.tools == '0'
+        run: |
+          docker build --target base --build-arg APK_MIRROR=aliyun -t configlens-mirror-test .
+          docker run --rm configlens-mirror-test grep -F https://mirrors.aliyun.com/alpine /etc/apk/repositories
       - run: docker compose up -d --build --wait --wait-timeout 90
       - run: sh scripts/smoke-compose.sh
       - if: failure()

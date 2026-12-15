@@ -29,6 +29,27 @@ curl -fsS http://127.0.0.1:8088/healthz
 
 **远程 HTTP 的文件限制**：通过普通服务器 IP 的 HTTP 页面仍可导入、编辑、对比、下载文件。浏览器通常只在安全上下文允许直接写回本地原文件。需要覆盖原文件时请使用受信任的 HTTPS、localhost 隧道或本地 HTML。编辑器操作的是浏览器选择的文件，不会自动改服务器上的 Nginx 配置。
 
+## 阿里云 ECS 构建加速
+
+如果日志停在 `apk add --no-cache helm kubectl` 且最后一行是 `dl-cdn.alpinelinux.org`，慢的是 Alpine 软件包下载阶段。即使基础镜像已经拉取，apk 仍需访问 Alpine 仓库。`--no-cache` 是 apk 的参数，Docker 仍可复用成功构建的镜像层。未完成的安装不会形成可复用的成功层。
+
+在仓库根目录更新后，保留全部工具并换用阿里云 Alpine 镜像：
+
+```bash
+git pull --ff-only
+APK_MIRROR=aliyun docker compose up -d --build
+```
+
+如果只使用网页编辑、拓扑、YAML 静态检查和 Nginx 隔离检查，可直接跳过 Helm 和 kubectl 的安装：
+
+```bash
+APK_MIRROR=aliyun INSTALL_K8S_TOOLS=0 docker compose up -d --build
+```
+
+以上变量只在当前命令生效。长期使用请编辑项目根目录的 `.env`，保留其他已有参数，设置 `APK_MIRROR=aliyun`。需要精简构建时再设置 `INSTALL_K8S_TOOLS=0`。默认值分别是 `official` 和 `1`。修改后重新执行 `docker compose up -d --build`。精简构建不提供 Helm 渲染或 Kubernetes 服务端试运行。要恢复它们，请设回 `1` 后重新构建，再配置 LENS_ENABLE 及对应凭据。
+
+如果只是启动已经构建好的同一版本，不需要重新编译，执行 `docker compose up -d --no-build`。需要看分步耗时时执行 `docker compose --progress plain build`。镜像设置仅作用于两个容器的 apk 仓库，不改宿主机、Docker Hub 或 npm 源。不同地域的网络表现可能不同，若阿里云镜像无法访问，可切回 official。
+
 ## 使用扩展工具
 
 基础编辑不需要令牌。第一次调用扩展前，在服务器项目目录执行以下命令，复制输出到网页「扩展工具」的密码框。

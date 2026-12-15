@@ -13,5 +13,9 @@ call_api() {
 call_api '{"op":"options"}' | grep '"nginx"'
 call_api '{"op":"nginx","text":"pid /tmp/nginx.pid; events {} http { access_log off; server { listen 8080; } }"}' | tee /dev/stderr | grep 'test is successful'
 call_api '{"op":"nginx","text":"events { broken; }"}' | tee /dev/stderr | grep 'unknown directive'
+if [ "${INSTALL_K8S_TOOLS:-1}" = 0 ]; then
+  docker compose exec -T configlens sh -c '! command -v helm && ! command -v kubectl'
+  exit 0
+fi
 docker compose exec -T configlens helm version --short
 docker compose exec -T configlens kubectl version --client

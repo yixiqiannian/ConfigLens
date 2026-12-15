@@ -28,6 +28,8 @@ cd ConfigLens
 docker compose up -d --build
 ```
 
+阿里云 ECS 如遇 apk 下载慢，可用 `APK_MIRROR=aliyun docker compose up -d --build`。无需 Helm 和 kubectl 时可额外指定 `INSTALL_K8S_TOOLS=0`。参阅[构建加速说明](docs/DEPLOY.md#阿里云-ecs-构建加速)。
+
 浏览器打开 **http://服务器IP:8088/**，例如 http://192.168.1.20:8088/ 。网页与 API 共用端口，独立的 Nginx 检查容器不开放端口。默认绑定所有 IPv4 网卡，请限制为可信内网访问。
 
 编辑、可视化和下载可直接使用。使用「扩展工具」前，在服务器执行 `docker compose exec -T configlens cat /tmp/configlens-token` 获取令牌。默认启用 Nginx 校验，其他扩展按需配置。通过 HTTP 访问远程 IP 时浏览器通常限制直接覆盖本地原文件，可下载副本或使用 HTTPS。详细步骤见 [部署文档](docs/DEPLOY.md)。

@@ -29,6 +29,15 @@ const enabled = Object.keys({
   metrics: 1,
   ai: 1,
 }).filter((k) => (env.LENS_ENABLE || "").split(",").includes(k));
+if (deployed && env.LENS_K8S_TOOLS === "0") {
+  for (const tool of ["helm", "kube"]) {
+    const index = enabled.indexOf(tool);
+    if (index >= 0) {
+      enabled.splice(index, 1);
+      console.warn(tool + " 未启用，请设置 INSTALL_K8S_TOOLS=1 并重新构建");
+    }
+  }
+}
 if (native && enabled.includes("nginx"))
   throw Error("原生模式不接受上传配置执行 nginx -t，请参阅 docs/NATIVE.md");
 const page = readFileSync(
@@ -208,7 +217,7 @@ createServer(async (req, res) => {
   }
   if (req.method === "GET" && req.url === "/healthz") {
     res.setHeader("Content-Type", "application/json");
-    return res.end(JSON.stringify({ status: "ok", version: "2.2.0" }));
+    return res.end(JSON.stringify({ status: "ok", version: "2.2.1" }));
   }
   if (req.method === "GET" && req.url === "/") {
     res.setHeader("Content-Type", "text/html;charset=utf-8");
