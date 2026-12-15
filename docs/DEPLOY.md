@@ -1,6 +1,12 @@
-# ConfigLens 2.1 部署、验证与回滚
+# ConfigLens 2.1.1 部署、验证与回滚
 
-## 一台服务器，一个端口
+## 选择部署方式
+
+- [无需 Docker 的 Node.js 部署](NATIVE.md)：前台启动、systemd 开机自启、IP 加端口访问和手动 Nginx 校验。
+- Docker Compose：按下文操作，包含独立的 Nginx 检查容器。
+- 离线使用：构建后直接打开 dist/index.html，不启动后端。
+
+## Docker Compose 同机部署
 
 准备安装了 Docker Engine 和 Docker Compose v2 的 Linux 服务器。构建时需要能访问 Docker 镜像仓库、npm 与 Alpine 包仓库。服务器无需另外安装 Node.js、Nginx、Helm 或 kubectl。
 

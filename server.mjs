@@ -4,16 +4,42 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 const env = process.env;
-const deployed = env.LENS_SERVER === "1";
+const native = process.argv.includes("--native");
+const deployed = !native && env.LENS_SERVER === "1";
+const bind = native
+  ? env.BIND_IP || "0.0.0.0"
+  : deployed
+    ? "0.0.0.0"
+    : "127.0.0.1";
+const port = native ? Number(env.PORT || 8088) : deployed ? 8080 : 8787;
+if (!Number.isInteger(port) || port < 1 || port > 65535)
+  throw Error("PORT 应为 1 至 65535 的整数");
+if (native && env.LENS_ENABLE && !env.LENS_TOKEN)
+  throw Error("原生扩展需配置 LENS_TOKEN");
 const token = env.LENS_TOKEN || randomBytes(32).toString("hex");
 if (!/^[A-Za-z0-9_-]{32,128}$/.test(token))
   throw Error("LENS_TOKEN 须为 32 至 128 位字母、数字、下划线或短横线");
 if (deployed)
   writeFileSync("/tmp/configlens-token", token + "\n", { mode: 0o600 });
+const enabled = Object.keys({
+  nginx: 1,
+  helm: 1,
+  kube: 1,
+  gitlab: 1,
+  metrics: 1,
+  ai: 1,
+}).filter((k) => (env.LENS_ENABLE || "").split(",").includes(k));
+if (native && enabled.includes("nginx"))
+  throw Error("原生模式不接受上传配置执行 nginx -t，请参阅 docs/NATIVE.md");
 const page = readFileSync(
   new URL("./dist/index.html", import.meta.url),
   "utf8",
-).replace("<head>", '<head><meta name="configlens-api" content="enabled">');
+).replace(
+  "<head>",
+  native && !enabled.length
+    ? "<head>"
+    : '<head><meta name="configlens-api" content="enabled">',
+);
 function checker(text) {
   return new Promise((resolve, reject) => {
     const q = request(
@@ -37,14 +63,6 @@ function checker(text) {
     q.end(text);
   });
 }
-const enabled = Object.keys({
-  nginx: 1,
-  helm: 1,
-  kube: 1,
-  gitlab: 1,
-  metrics: 1,
-  ai: 1,
-}).filter((k) => (env.LENS_ENABLE || "").split(",").includes(k));
 function run(exe, args, input = "") {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -184,19 +202,20 @@ createServer(async (req, res) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   const host = req.headers.host;
-  if (!host || (!deployed && host !== "127.0.0.1:8787")) {
+  if (!host || (!native && !deployed && host !== "127.0.0.1:8787")) {
     res.writeHead(403);
     return res.end();
   }
   if (req.method === "GET" && req.url === "/healthz") {
     res.setHeader("Content-Type", "application/json");
-    return res.end(JSON.stringify({ status: "ok", version: "2.1.0" }));
+    return res.end(JSON.stringify({ status: "ok", version: "2.1.1" }));
   }
   if (req.method === "GET" && req.url === "/") {
     res.setHeader("Content-Type", "text/html;charset=utf-8");
     return res.end(page);
   }
   if (
+    (native && !env.LENS_TOKEN) ||
     req.method !== "POST" ||
     req.url !== "/api" ||
     !["http://" + host, "https://" + host].includes(req.headers.origin) ||
@@ -220,10 +239,10 @@ createServer(async (req, res) => {
     res.statusCode = 400;
     res.end(JSON.stringify({ error: e.message.slice(0, 4096) }));
   }
-}).listen(deployed ? 8080 : 8787, deployed ? "0.0.0.0" : "127.0.0.1", () =>
+}).listen(port, bind, () =>
   console.log(
-    deployed
-      ? "ConfigLens listening on :8080"
+    native || deployed
+      ? "ConfigLens listening on " + bind + ":" + port
       : "http://127.0.0.1:8787/#" + token,
   ),
 );

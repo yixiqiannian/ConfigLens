@@ -1,12 +1,13 @@
 {
   "name": "configlens",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "",
   "directories": {
     "doc": "docs",
     "test": "tests"
   },
   "scripts": {
+    "start": "node server.mjs --native",
     "build": "node build.mjs",
     "test": "node --test tests/*.test.js",
     "format": "prettier --write src/* tests/*.js build.mjs"

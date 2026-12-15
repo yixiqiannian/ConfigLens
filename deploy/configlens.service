@@ -1,0 +1,21 @@
+[Unit]
+Description=ConfigLens web and API
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/configlens
+EnvironmentFile=/etc/configlens/native.env
+ExecStart=/usr/bin/env /opt/configlens/node /opt/configlens/server.mjs --native
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

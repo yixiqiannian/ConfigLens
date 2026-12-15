@@ -4,6 +4,20 @@
 
 [部署与回滚](docs/DEPLOY.md) · [使用手册](docs/USAGE.md) · [更新日志](CHANGELOG.md) · [维护约定](CONTRIBUTING.md)
 
+## 非 Docker 部署
+
+安装 Git、Node.js 22 或 24 和 npm。前端与后端共用一个端口。
+
+```bash
+git clone https://github.com/yixiqiannian/ConfigLens.git
+cd ConfigLens
+npm ci && npm run build && npm start
+```
+
+用浏览器访问 `http://服务器IP:8088/`。长期运行可先按 Ctrl+C 退出，再执行 `sudo sh scripts/install-native.sh "$(command -v node)"` 安装 systemd 服务并启用开机自启。请只向可信网段开放端口。
+
+[完整原生部署指南](docs/NATIVE.md) 包括自定义端口、扩展配置、手动 Nginx 检查、升级和回滚。原生模式默认使用浏览器静态检查，网页隔离执行 nginx -t 需要下方的 Compose 方案。
+
 ## Docker Compose 一键部署
 
 在装有 Docker 和 Compose v2 的服务器上执行以下命令。

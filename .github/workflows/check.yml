@@ -17,6 +17,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node --check server.mjs
+      - run: node scripts/smoke-native.mjs
+      - run: systemd-analyze verify deploy/configlens.service
+      - run: sh scripts/verify-service.sh
       - name: Check for new release notes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
