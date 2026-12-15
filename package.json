@@ -1,0 +1,26 @@
+{
+  "name": "configlens",
+  "version": "2.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js",
+    "format": "prettier --write src/* tests/*.js build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "codemirror": "^5.65.21",
+    "diff": "^8.0.4",
+    "esbuild": "^0.25.12",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "yaml": "^2.9.1"
+  },
+  "private": true
+}

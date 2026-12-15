@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  git diff --quiet -- CHANGELOG.md || { echo '请先暂存更新日志'; exit 1; }
+  node scripts/check-changelog.mjs HEAD
+fi
