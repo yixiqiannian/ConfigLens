@@ -12,7 +12,7 @@ RUN mkdir -p /ipc && chown node:node /ipc
 COPY checker.mjs ./
 
 FROM base AS checker
-RUN apk add --no-cache nginx && mkdir -p /var/lib/nginx/tmp /var/log/nginx /run/nginx
+RUN apk add --no-cache nginx && mkdir -p /var/lib/nginx/tmp /var/log/nginx /run/nginx && chmod 755 /var/lib/nginx /etc/nginx
 USER node
 CMD ["node", "checker.mjs"]
 

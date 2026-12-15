@@ -11,7 +11,7 @@ call_api() {
     -H "Content-Type: application/json" -d "$1" "$base/api"
 }
 call_api '{"op":"options"}' | grep '"nginx"'
-call_api '{"op":"nginx","text":"pid /tmp/nginx.pid; events {} http { access_log off; server { listen 8080; } }"}' | grep 'test is successful'
-call_api '{"op":"nginx","text":"events { broken; }"}' | grep 'unknown directive'
+call_api '{"op":"nginx","text":"pid /tmp/nginx.pid; events {} http { access_log off; server { listen 8080; } }"}' | tee /dev/stderr | grep 'test is successful'
+call_api '{"op":"nginx","text":"events { broken; }"}' | tee /dev/stderr | grep 'unknown directive'
 docker compose exec -T configlens helm version --short
 docker compose exec -T configlens kubectl version --client
