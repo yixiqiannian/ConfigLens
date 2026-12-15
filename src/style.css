@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 body {
+  --footer-height: 34px;
   --bg: #f3f6fb;
   --paper: #fff;
   --ink: #192940;
@@ -95,7 +96,24 @@ select:focus {
 main {
   display: grid;
   grid-template-columns: 204px 1fr;
-  height: calc(100dvh - 66px);
+  height: calc(100dvh - 66px - var(--footer-height));
+}
+.site-footer {
+  display: grid;
+  place-items: center;
+  height: var(--footer-height);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 13px;
+}
+.site-footer a {
+  color: var(--dim);
+  text-decoration: none;
+}
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
 }
 aside {
   display: flex;

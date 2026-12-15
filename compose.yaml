@@ -7,7 +7,7 @@ services:
       args:
         APK_MIRROR: "${APK_MIRROR:-official}"
         INSTALL_K8S_TOOLS: "${INSTALL_K8S_TOOLS:-1}"
-    image: configlens:2.2.2
+    image: configlens:2.2.3
     restart: unless-stopped
     ports:
       - "${BIND_IP:-0.0.0.0}:${PORT:-8088}:8080"
@@ -51,7 +51,7 @@ services:
       target: checker
       args:
         APK_MIRROR: "${APK_MIRROR:-official}"
-    image: configlens-checker:2.2.2
+    image: configlens-checker:2.2.3
     restart: unless-stopped
     network_mode: none
     read_only: true

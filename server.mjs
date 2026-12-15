@@ -217,7 +217,7 @@ createServer(async (req, res) => {
   }
   if (req.method === "GET" && req.url === "/healthz") {
     res.setHeader("Content-Type", "application/json");
-    return res.end(JSON.stringify({ status: "ok", version: "2.2.2" }));
+    return res.end(JSON.stringify({ status: "ok", version: "2.2.3" }));
   }
   if (req.method === "GET" && req.url === "/") {
     res.setHeader("Content-Type", "text/html;charset=utf-8");
