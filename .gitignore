@@ -8,3 +8,9 @@ dist/
 settings/
 !.env.example
 native.env
+
+/configlens-images.tar.gz
+/compose.offline.yaml
+/SHA256SUMS
+/offline.sh
+/ConfigLens-offline-linux-amd64.zip

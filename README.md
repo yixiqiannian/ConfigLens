@@ -18,6 +18,10 @@ npm ci && npm run build && npm start
 
 [完整原生部署指南](docs/NATIVE.md) 包括自定义端口、扩展配置、手动 Nginx 检查、升级和回滚。原生模式默认使用浏览器静态检查，网页隔离执行 nginx -t 需要下方的 Compose 方案。
 
+## 免构建安装（Linux x86_64）
+
+在 [GitHub Actions](https://github.com/yixiqiannian/ConfigLens/actions/workflows/check.yml) 下载成功运行的 `ConfigLens-offline-linux-amd64` 压缩包，解压后执行 `sh offline.sh`。包含完整服务和两个 Docker 镜像，ECS 无需下载构建依赖。[离线安装与升级步骤](docs/DEPLOY.md#ecs-离线部署推荐给构建下载慢的服务器)
+
 ## Docker Compose 一键部署
 
 在装有 Docker 和 Compose v2 的服务器上执行以下命令。

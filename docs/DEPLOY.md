@@ -6,6 +6,31 @@
 - Docker Compose：按下文操作，包含独立的 Nginx 检查容器。
 - 离线使用：构建后直接打开 dist/index.html，不启动后端。
 
+## ECS 离线部署（推荐给构建下载慢的服务器）
+
+GitHub Actions 在推送及手动运行时生成 `ConfigLens-offline-linux-amd64`。包内含完整版网页服务、Helm、kubectl、独立 Nginx 检查镜像、离线 Compose 文件和校验清单。无需在服务器构建或拉取镜像。仍需把压缩包传到 ECS。只支持 Linux x86_64，要求 Docker Engine 与支持 `--wait` 的 Compose v2。
+
+1. 在本机登录 GitHub，打开 [Actions](https://github.com/yixiqiannian/ConfigLens/actions/workflows/check.yml)，选择 main 上成功的运行，下载 Artifacts 下的 `ConfigLens-offline-linux-amd64`。附件保留 30 天，过期可在 main 手动运行工作流重新生成。
+2. 将 ZIP 上传至 ECS 的 /tmp。已有安装请在原 ConfigLens 项目目录操作，以复用同一项目名称、.env 和 settings。若曾使用 `-p` 指定 Compose 项目名，先导出原 COMPOSE_PROJECT_NAME。新装时可用 `mkdir -p ~/ConfigLens && cd ~/ConfigLens`。
+3. 在选定目录执行：
+
+```bash
+uname -m
+unzip -o /tmp/ConfigLens-offline-linux-amd64.zip
+sh offline.sh
+curl -fsS http://127.0.0.1:8088/healthz
+```
+
+没有 unzip 时可在本机解压，将四个文件一起传到项目目录，再运行 `sh offline.sh`。仅使用可信来源的包。解压会替换同名离线文件，不包含 .env 或 settings。脚本校验镜像包与 Compose 文件后执行 docker load 和禁止构建、禁止拉取的启动命令。端口按 .env 实际配置。运行时扩展默认仅打开 nginx，使用 Helm 或集群试运行仍需相应配置。
+
+```bash
+docker compose -f compose.offline.yaml ps
+docker compose -f compose.offline.yaml logs --tail=80
+docker compose -f compose.offline.yaml exec -T configlens cat /tmp/configlens-token
+```
+
+后续升级时先保留旧压缩包，下载新版并重复解压和执行脚本。回滚时使用旧包重复操作。离线部署不需要执行 `git pull` 或 `docker compose up --build`。不要在另一个目录同时启动相同端口的实例。
+
 ## Docker Compose 同机部署
 
 准备安装了 Docker Engine 和 Docker Compose v2 的 Linux 服务器。构建时需要能访问 Docker 镜像仓库、npm 与 Alpine 包仓库。服务器无需另外安装 Node.js、Nginx、Helm 或 kubectl。

@@ -49,6 +49,28 @@ jobs:
           docker run --rm configlens-mirror-test grep -F https://mirrors.aliyun.com/alpine /etc/apk/repositories
       - run: docker compose up -d --build --wait --wait-timeout 90
       - run: sh scripts/smoke-compose.sh
+      - name: Package and test offline deployment from saved images
+        if: matrix.tools == '1' && github.event_name != 'pull_request'
+        run: |
+          sh scripts/package-offline.sh
+          docker compose down -v
+          docker image rm $(docker compose config --images)
+          export COMPOSE_PROJECT_NAME=configlens
+          sh dist/offline/offline.sh
+          sh scripts/smoke-compose.sh
+          docker compose -f dist/offline/compose.offline.yaml down -v
+      - uses: actions/upload-artifact@v4
+        if: matrix.tools == '1' && github.event_name != 'pull_request'
+        with:
+          name: ConfigLens-offline-linux-amd64
+          path: |
+            dist/offline/configlens-images.tar.gz
+            dist/offline/compose.offline.yaml
+            dist/offline/SHA256SUMS
+            dist/offline/offline.sh
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
       - if: failure()
         run: docker compose logs --tail=60
       - if: always()
